@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dori Bazasi</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --tg-theme-bg-color: #ffffff;
+            --tg-theme-text-color: #222222;
+            --tg-theme-button-color: #3390ec;
+            --tg-theme-button-text-color: #ffffff;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--tg-theme-bg-color);
+            color: var(--tg-theme-text-color);
+            margin: 0;
+            padding: 15px;
+        }
+        .search-container {
+            position: sticky;
+            top: 0;
+            background: var(--tg-theme-bg-color);
+            padding-bottom: 10px;
+            z-index: 10;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #3390ec;
+            border-radius: 10px;
+            box-sizing: border-box;
+            font-size: 16px;
+            outline: none;
+        }
+        #list {
+            margin-top: 10px;
+        }
+        .item {
+            background: rgba(0,0,0,0.05);
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .item:active {
+            transform: scale(0.98);
+            background: rgba(0,0,0,0.1);
+        }
+        .name {
+            font-weight: bold;
+            display: block;
+            font-size: 16px;
+        }
+        .firm {
+            font-size: 13px;
+            color: #777;
+        }
+        .no-result {
+            text-align: center;
+            margin-top: 20px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+
+<div class="search-container">
+    <input type="text" id="searchInput" placeholder="Dori nomini yozing..." onkeyup="filterData()">
+</div>
+
+<div id="list">
+    </div>
+
+<script>
+    let tg = window.Telegram.WebApp;
+    tg.expand(); // Sahifani to'liq ekranga yoyish
+
+    const medicines = [
+        {name: "Paracetamol", firm: "Farmak"},
+        {name: "Trimol", firm: "India"},
+        {name: "Aspirin", firm: "Bayer"},
+        {name: "Analgin", firm: "Uzbekistan"},
+        {name: "Ibuprofen", firm: "Gedeon"},
+        {name: "Ceftriaxone", firm: "Nobel"},
+        {name: "Амброксол-Вишфа сироп 15мг/5мл 100мл", firm: "ДКП Фармацевтическая фабрика"},
+        {name: "Амлесса 8мг/10мг №30", firm: "KRKA Novo mesto"},
+        {name: "Амоксициллин сусп. 125мг/5мл 100мл", firm: "Dentafill Plyus"},
+        {name: "Анаферон дет. капли 25мл", firm: "Материя Медика Холдинг"},
+        {name: "Анаферон дет.таб. №20", firm: "Материя Медика Холдинг"},
+        {name: "Анаферон таб. №20", firm: "Материя Медика Холдинг"},
+        {name: "Аскорил Экспекторант сироп 100мл", firm: "Glenmark Pharmaceuticals"},
+        {name: "АЦЦ Лонг таб. 600мг №10", firm: "Sandoz Farmaceuticals"},
+        {name: "АЦЦ Лонг таб. 600мг №10", firm: "Sandoz Farmaceuticals"},
+        {name: "Бикотрим сусп.240мг/5мл.60мл№1 (Ко-тримоксазол)", firm: "Agio Pharmaceuticals"},
+        {name: "Бициллин-3 фл 600тыс.ед №50 Синтез", firm: "Синтез"},
+        {name: "Болнол таб. №100", firm: "Isshaan Healthcare"},
+        {name: "Бромгексин 4 Берлин Хими сироп 60мл", firm: "Berlin-Chemie AG"},
+        {name: "Виферон-1 свечи 150тыс. МЕ №10", firm: "Ферон"},
+        {name: "Враггрипп Кид капли 15мл", firm: "Isshaan Healthcare"},
+        {name: "Галавит супп. рект 50мг №5", firm: "СЭЛВИМ"},
+        {name: "Галавит супп. рект 50мг №5", firm: "СЭЛВИМ"},
+        {name: "Ибуфен Д сусп 100мг/5мл 120мл", firm: "Medana Pharma"},
+        {name: "Кетотифен таб. 1мг №100", firm: "СП ООО Remedy"},
+        {name: "Кюпен таб. 50мг/500мг №100", firm: "Avison Pharmaceuticals Pvt Ltd"},
+        {name: "Лориста 50мг №28", firm: "KRKA Novo mesto"},
+        {name: "Метрогил инф д/инф 500мг/100мл", firm: "Unique Pharmaceutical Laboratories"},
+        {name: "Метронидазол р-р д/инф. 100мл", firm: "RIVER MED PHARM MCHJ"},
+        {name: "Парацетамол сироп 2,4% - 90 мл", firm: "Pharmacom Medicine"},
+        {name: "Парацетамол-УБФ таб. 0,5г №10", firm: "УралБиоФарм"},
+        {name: "Пертуссин сироп 100мл№1", firm: "Radiks"},
+        {name: "Преднизалон амп. 30мг/1мл №10", firm: "Limited Ellara, Россия"},
+        {name: "Рингер р-р 500мл Ривер мед", firm: "RIVER MED PHARM MCHJ"},
+        {name: "Септолете Тотал паст. №16 эвкалипт.", firm: "KRKA Novo mesto"},
+        {name: "Стрептоцид таб. 300мг №30", firm: "Галичфарм"},
+        {name: "Терафлю пакет №10", firm: "Glaxo Smith Kline Consumer Healthcare"},
+        {name: "Тромбо АСС таб. 100мг №30", firm: "Валеант"},
+        {name: "Тромбо АСС таб. 75мг №30", firm: "Bausch Health"},
+        {name: "Уголь активированный таб 0,25г №10", firm: "Ирбитский химфармзавод"},
+        {name: "Уголь БАУ таб. по 250 мг №10", firm: "БиоЗдраВит Россия"},
+        {name: "Уролесан капс. №40", firm: "Киевмедпрепарат"},
+        {name: "Фаниган таб. №100", firm: "Kusum Healthcare"},
+        {name: "Цефазолин-Акос пор. д/ин. 1г №50", firm: "PAO SINTEZ"},
+        {name: "Эналозид таб. 10мг/25мг №20", firm: "Фармак"},
+        {name: "Эналозид таб. 10мг/25мг №20", firm: "Фармак"},
+        {name: "Амоксиклав сусп 156,25мг/5мл 100мл", firm: "Lek Pharmaceuticals"},
+        {name: "Амоксициллин сусп 250мг/5мл 100мл", firm: "Radiks"},
+        {name: "Аскорбиновая к-та р/р д/ин 5% 2мл №5", firm: "Radiks"},
+        {name: "Диаформин таб 850мг №60", firm: "Фармак"},
+        {name: "Димедрол р/р д/ин 1% 1мл №5", firm: "Radiks"},
+        {name: "Ибуклин Юниор таб 100мг/125мг №20", firm: "Dr.Reddy's Laboratories"},
+        {name: "Кальция глюконат таб 0,5г №50 (Блистер)", firm: "БЗМП"},
+        {name: "КАНЕФРОН-SP таб №60 АКЦИЯ!!!", firm: "SPRING PHARMACEUTIC"},
+        {name: "Линкомицин г/х р/р д/ин 300мг/мл 1мл №10", firm: "Belmedpreparaty RUE"},
+        {name: "МАГНЕ В6 ТАБ №60", firm: "Opella Healthcare Commercial Ltd"},
+        {name: "Меновазин р/р 40мл", firm: "Камол Мед"},
+        {name: "Натрия Хлорид LIK р/р д/ин 0,9% 5мл №5", firm: "LEKINTERKAPS"},
+        {name: "Натрия Хлорид р/р д/инф 0,9% 100мл", firm: "OMONMEDFARM"},
+        {name: "Новокаин р/р д/ин 0,5% 5мл №10", firm: "Jurabek Laboratories"},
+        {name: "Осетрон р/р д/ин 4мг/2мл №5", firm: "Dr.Reddy's Laboratories"},
+        {name: "Осетрон р/р д/ин 8мг/4мл №5", firm: "Dr.Reddy's Laboratories"},
+        {name: "Ранитидин таб 150мг №100 (Рани-тин)", firm: "Niya Healthcare"},
+        {name: "Ренни таб ментол №24", firm: "Bayer Consumer Care"},
+        {name: "Риноксил Кидс спрей 0,025% 10мл", firm: "NIKA PHARM"},
+        {name: "Риноксил спрей 0,1% 10мл", firm: "Nika Pharm"},
+        {name: "Риноксил Формула спрей 0,05% 10мл", firm: "NIKA PHARM"},
+        {name: "Риноксил Формула спрей 0,05% 10мл 5+1 АКЦИЯ", firm: "NIKA PHARM"},
+        {name: "Ринотин Кидс капли 50мл", firm: "Pharmasade"},
+        {name: "Св Метостил №7", firm: "Hubei Humanwell Chengtian Pharmaceutical"},
+        {name: "Уголь активированный таб 250мг №50", firm: "УралБиоФарм"},
+        {name: "L-Цет таб 5мг №100", firm: "Kusum Healthcare"},
+        {name: "Альбендазол таб 400мг №10", firm: "NAVBAHOR SANOAT MCHJ"},
+        {name: "Амброксол таб 30мг №20", firm: "Borisovskiy zavod meditsinskix preparatov"},
+        {name: "Амоксил таб 500мг №20", firm: "Киевмедпрепарат"},
+        {name: "Амоксициллин сусп 125мг/5мл 100мл", firm: "Dentafill Plyus"},
+        {name: "Амоксициллин таб 500мг №10", firm: "Dentafill Plyus"},
+        {name: "Амоксициллин таб 500мг №20", firm: "Radiks"},
+        {name: "Бакдиар р/р д/пр/внутрь 220мг/5мл №10", firm: "Jurabek Laboratories"},
+        {name: "Бальзам Золотая Звезда мазь 4г", firm: "Danhson-BG"},
+        {name: "Бонджигар сироп 90мл", firm: "Herbion Pakistan"},
+        {name: "Враггрипп Кид капли 15мл", firm: "Isshaan Healthcare"},
+        {name: "Диклоген таб №100", firm: "Nika Pharm"},
+        {name: "Клодифен р/р д/ин 75мг/3мл №5", firm: "World Medicine"},
+        {name: "Корвалол капли 25мл", firm: "Фармак"},
+        {name: "Курантин MR таб №50", firm: "MERRYMED FARM"},
+        {name: "Лакто-G капс №10", firm: "GM Pharmaceuticals Ltd"},
+        {name: "Левофлоксацин р/р д/инф 500мг/100мл", firm: "Dentafill Plyus"},
+        {name: "Линекс порош д/детей 1,5г №10", firm: "Lek d.d."},
+        {name: "Линкас сироп без сахара 90мл", firm: "Herbion Pakistan"},
+        {name: "Меновазин р/р 40мл", firm: "EKOGALEN"},
+        {name: "Метронидазол таб 250мг №20", firm: "Borisovskiy zavod meditsinskix preparatov"},
+        {name: "Нимефаст порош 100мг №30 (Нимесил)", firm: "Agio Pharmaceuticals"},
+        {name: "Омепразол капс 20мг №30", firm: "Усолье-Сибирский химфармзавод"},
+        {name: "Омепразол таб 20мг №30", firm: "UKRFАRMEKSPORT"},
+        {name: "Панкреатин таб 25ЕД №60", firm: "Ирбитский химфармзавод"},
+        {name: "Пентоксифиллин р/р д/инф 100мл (Пентоксим)", firm: "SAMARKAND-ENGLAND EKO-MEDICAL"},
+        {name: "Пефсал аэр 25/125мкг", firm: "World Medicine Ilac San. ve Tic"},
+        {name: "Пиковит 1+ сироп 150мл", firm: "KRKA Novo mesto"},
+        {name: "Св Галавит 50мг №5", firm: "СЭЛВИМ"},
+        {name: "Тенотен Детский таб №40", firm: "Материя Медика Холдинг"},
+        {name: "Терафлю порош лимон №10", firm: "Glaxo Smith Kline Consumer Healthcare"},
+        {name: "Траврелакс НЕО сироп 100мл", firm: "Isshaan Healthcare"},
+        {name: "Тромбо АСС таб 100мг №30", firm: "Bausch Health"}
+    ];
+
+    const listContainer = document.getElementById('list');
+
+    function displayItems(items) {
+        listContainer.innerHTML = '';
+        if (items.length === 0) {
+            listContainer.innerHTML = '<div class="no-result">Hech narsa topilmadi 😕</div>';
+            return;
+        }
+        items.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'item';
+            div.innerHTML = `<span class="name">${item.name}</span><span class="firm">${item.firm}</span>`;
+            div.onclick = () => sendToBot(item.name, item.firm);
+            listContainer.appendChild(div);
+        });
+    }
+
+    function filterData() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        const filtered = medicines.filter(m => 
+            m.name.toLowerCase().includes(query) || 
+            m.firm.toLowerCase().includes(query)
+        );
+        displayItems(filtered);
+    }
+
+    function sendToBot(name, firm) {
+        const data = name + " - " + firm;
+        tg.sendData(data); // Botga yuborish
+        tg.close(); // Sahifani yopish
+    }
+
+    // Dastlabki yuklash
+    displayItems(medicines);
+</script>
+
+</body>
+</html>
